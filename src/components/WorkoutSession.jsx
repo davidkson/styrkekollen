@@ -11,6 +11,8 @@ import { useWakeLock } from "../hooks/useWakeLock";
 import { IconPencil } from "./icons";
 import PixelBuddy from "./PixelBuddy";
 import ExerciseGuideSheet from "./ExerciseGuideSheet";
+import { MetricRow, Trend } from "./Metrics";
+import { formatKg } from "../lib/stats";
 import ExercisePicker, { PickerTrigger } from "./ExercisePicker";
 import { findGuide } from "../data/exerciseGuides";
 import { readBuddyPref, writeBuddyPref } from "../lib/buddyPref";
@@ -181,7 +183,7 @@ function previousLine(exData, bodyweight) {
   return exData.previousDate ? `Förra (${shortDate(exData.previousDate)}): ${list}` : `Förra: ${list}`;
 }
 
-export default function WorkoutSession({ template, savedSets, previousExercises, previousMaxWeights, customNames, registry, onCreateRegistryExercise, startedAt, timer, onSave, onAddExercise, onFinish, onCancel, onAbandon, onToggleTheme }) {
+export default function WorkoutSession({ template, savedSets, previousExercises, previousMaxWeights, previousVolume, customNames, registry, onCreateRegistryExercise, startedAt, timer, onSave, onAddExercise, onFinish, onCancel, onAbandon, onToggleTheme }) {
   // { mode: "add" } or { mode: "swap", exId } while the exercise picker is open
   const [picker, setPicker] = useState(null);
   const [sessionNote, setSessionNote] = useState("");
@@ -988,13 +990,17 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
           <span className="session-stat-value">{totalDone}/{totalSets}</span>
           <span className="session-stat-label">set</span>
         </div>
-        {totalVolume > 0 && (
-          <div className="session-stat">
-            <span className="session-stat-value">{Math.round(totalVolume).toLocaleString("sv-SE")}</span>
-            <span className="session-stat-label">kg volym</span>
-          </div>
-        )}
       </div>
+      {(totalVolume > 0 || previousVolume > 0) && (
+        <div className="session-metrics">
+          <MetricRow
+            label="Volym"
+            value={formatKg(totalVolume)}
+            unit="kg"
+            trend={previousVolume > 0 ? <Trend current={totalVolume} previous={previousVolume} format={(v) => `${formatKg(v)} kg`} prefix="Förra passet" /> : null}
+          />
+        </div>
+      )}
 
       <div className="session-note-wrap">
         <textarea

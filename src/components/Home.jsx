@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { workoutTemplates } from "../data/workouts";
+import { RingGauge } from "./Metrics";
+import { weeklyStats, WEEKLY_SESSION_GOAL, WEEKLY_SET_GOAL } from "../lib/stats";
 
 const demoTemplates = workoutTemplates.filter((t) => t.demo);
 
-export default function Home({ onStart, onResume, onEdit, onCreateTemplate, onDuplicateTemplate, onExportTemplate, onDeleteTemplate, logs, activeSession, customExercises, customTemplates }) {
+export default function Home({ onStart, onResume, onEdit, onCreateTemplate, onDuplicateTemplate, onExportTemplate, onDeleteTemplate, onOpenHistory, logs, activeSession, customExercises, customTemplates }) {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newName, setNewName] = useState("");
   const [confirmingDeleteId, setConfirmingDeleteId] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
   const openMenuRef = useRef(null);
+  const week = useMemo(() => weeklyStats(logs), [logs]);
 
   // Close the open card menu on outside click or Escape
   useEffect(() => {
@@ -72,6 +75,22 @@ export default function Home({ onStart, onResume, onEdit, onCreateTemplate, onDu
         <h1 className="home-title">Styrkekollen</h1>
       </div>
 
+      <div className="week-rings-head">Denna vecka</div>
+      <button type="button" className="week-rings" onClick={onOpenHistory} aria-label={`Denna vecka: ${week.sessions} av ${WEEKLY_SESSION_GOAL} pass, ${week.sets} av ${WEEKLY_SET_GOAL} set, volym ${week.volumePct != null ? `${week.volumePct} % av förra veckan` : "ingen jämförelse"}. Öppna historik`}>
+        <RingGauge tone="sessions" label="Pass" value={week.sessions / WEEKLY_SESSION_GOAL}>
+          <span className="ring-num">{week.sessions}</span>
+          <span className="ring-goal">/{WEEKLY_SESSION_GOAL}</span>
+        </RingGauge>
+        <RingGauge tone="sets" label="Set" value={week.sets / WEEKLY_SET_GOAL}>
+          <span className="ring-num">{week.sets}</span>
+          <span className="ring-goal">/{WEEKLY_SET_GOAL}</span>
+        </RingGauge>
+        <RingGauge tone="volume" label="Volym" value={(week.volumePct ?? 0) / 100}>
+          <span className="ring-num">{week.volumePct ?? "–"}</span>
+          {week.volumePct != null && <span className="ring-goal">%</span>}
+        </RingGauge>
+      </button>
+
       {activeSession ? (
         <>
           <div className="active-session-banner">
@@ -108,7 +127,8 @@ export default function Home({ onStart, onResume, onEdit, onCreateTemplate, onDu
                   <div className="pass-card-wrapper">
                     <button className={`pass-card${t.demo ? " pass-card-demo" : ""}${custom ? " pass-card-custom" : ""}`} onClick={() => onStart(t)}>
                       <div className="pass-card-name">
-                        {t.name}
+                        <span className="pass-card-title">{t.name}</span>
+                        <span className="chevron" aria-hidden="true">›</span>
                         {t.demo && <span className="demo-badge">DEMO</span>}
                         {isUserCreated(t) && <span className="custom-badge">Egen</span>}
                       </div>

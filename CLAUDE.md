@@ -6,7 +6,7 @@ Svensk PWA för styrketräningsloggning.
 
 - React 19 + Vite 8 (ES modules)
 - Supabase (PostgreSQL BaaS) för persistens
-- Ren CSS med variabler (6 teman: dark, light, ember, fresh, invit, glass — glass är default)
+- Ren CSS med variabler (7 teman: pulse, dark, light, ember, fresh, invit, glass — pulse är default)
 - Ingen router — vyhantering via `view`-state i App.jsx
 - Ingen state management-lib — React hooks + localStorage + Supabase
 

@@ -6,8 +6,10 @@
   --r-m: 16px;
   --r-l: 24px;
 
-  /* Flikradens höjd, exklusive safe-area längst ned */
+  /* Flikraden svävar: höjd, luft mot underkanten och total yta den täcker */
   --tabbar-h: 62px;
+  --tabbar-gap: 10px;
+  --tabbar-clear: calc(var(--tabbar-h) + var(--tabbar-gap) + env(safe-area-inset-bottom));
 
   /* Teckenspärr — skalar med storleken, brödtext får 0 */
   --track-display: -0.035em;
@@ -33,6 +35,18 @@
   --border: var(--hair);
   --muted: var(--fg-2);
   --radius: var(--r-m);
+
+  /* Nyckeltal och ringar (#78). Varje tema kan skriva över; standardvärdena
+     bygger på temats egna färger så att ringarna fungerar överallt. */
+  --font-display: var(--font);
+  --label-track: 0.08em;
+  --ring-sessions: var(--green);
+  --ring-sets: var(--accent);
+  --ring-volume: var(--fg-2);
+  --ring-track: var(--surface2);
+  --trend-up: var(--green);
+  --trend-down: #f5a524;
+  --tabbar-bg: color-mix(in srgb, var(--surface) 86%, transparent);
 }
 
 [data-theme="fresh"] {
@@ -50,7 +64,7 @@
   --fg-3: #9ca3af;
   --danger: #e11d48;
   --green: #059669;
-  --font: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font: "Plus Jakarta Sans", system-ui, sans-serif;
   --fresh-teal: #0ea5e9;
   --fresh-pink: #ec4899;
   --fresh-amber: #f59e0b;
@@ -150,6 +164,52 @@
   --muted: var(--fg-2);
 }
 
+/* Pulse — standardtema (#78): kolgrå dashboard, platta kort utan kant,
+   Barlow Condensed för siffror och rubriker, accentfärger med fast betydelse
+   (grön = klart/PR, blå = belastning/primär, blågrå = neutral, röd = varning) */
+[data-theme="pulse"] {
+  --r-s: 12px;
+  --r-m: 20px;
+  --r-l: 26px;
+
+  --bg: #16181b;
+  --bg-2: #1e2125;
+  --surface: #2a2e33;
+  --surface2: #363b41;
+  --hair: rgba(255, 255, 255, 0.10);
+  --hair-soft: rgba(255, 255, 255, 0.06);
+  --accent: #3b8ef0;
+  --accent-dim: #2f78d4;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(59, 142, 240, 0.16);
+  --text: #f2f3f5;
+  --fg-2: #9aa0a8;
+  --fg-3: #737a83;
+  --danger: #ff4d4f;
+  --green: #4cd964;
+  --font: "Barlow", system-ui, -apple-system, sans-serif;
+  --font-display: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+  --track-display: 0;
+  --track-heading: 0;
+  --label-track: 0.12em;
+
+  --pulse-slate: #8aa4bf;
+  --pulse-cta: #f2f3f5;
+  --pulse-cta-ink: #16181b;
+
+  --ring-sessions: var(--green);
+  --ring-sets: var(--accent);
+  --ring-volume: var(--pulse-slate);
+  --ring-track: #33383e;
+  --trend-up: var(--green);
+  --trend-down: #ff9f0a;
+  --tabbar-bg: rgba(38, 42, 47, 0.78);
+
+  /* Bakåtkompatibla alias */
+  --border: var(--hair);
+  --muted: var(--fg-2);
+}
+
 html {
   -webkit-text-size-adjust: 100%;
 }
@@ -187,6 +247,10 @@ input, textarea, select {
   font-size: 16px !important;
 }
 
+button, input, textarea, select {
+  font-family: inherit;
+}
+
 button {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -197,27 +261,30 @@ button {
   margin: 0 auto;
   min-height: 100dvh;
   /* Plats för flikraden så sista elementet aldrig hamnar under den */
-  padding: 0 0 calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 20px);
+  padding: 0 0 calc(var(--tabbar-clear) + 20px);
   padding-top: env(safe-area-inset-top);
 }
 
 /* BOTTOM TAB BAR */
+/* Svävande pill en bit ovanför underkanten och safe-arean */
 .tabbar {
   position: fixed;
-  bottom: 0;
+  bottom: calc(var(--tabbar-gap) + env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
-  width: 100%;
-  max-width: 480px;
+  width: calc(100% - 24px);
+  max-width: 456px;
   z-index: 150;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom);
-  background: var(--surface);
-  border-top: 1px solid var(--hair);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  height: var(--tabbar-h);
+  padding: 0 4px;
+  background: var(--tabbar-bg);
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
 }
 
 .tab {
@@ -3420,7 +3487,7 @@ button {
   background: rgba(10, 10, 26, 0.72);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 [data-theme="glass"] .tab-fab {
@@ -3552,7 +3619,7 @@ button {
   position: fixed;
   top: 0;
   left: 50%;
-  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  bottom: var(--tabbar-clear);
   transform: translateX(-50%);
   width: 100%;
   max-width: 480px;
@@ -3967,4 +4034,739 @@ button {
 [data-theme="glass"] .picker-chip--active {
   background: var(--accent-soft);
   border-color: var(--accent);
+}
+
+/* ── NYCKELTAL (#78) — ringar, chevron, nyckeltalsrader. Gäller alla teman,
+   färgerna kommer från --ring-* / --trend-* som varje tema kan sätta. ── */
+
+/* Litet › efter rubriker på kort som leder vidare */
+/* Inline (inte inline-block) så att › aldrig radbryts ensamt */
+.chevron {
+  margin-left: 0.4em;
+  color: var(--fg-3);
+  font-weight: 400;
+  line-height: 1;
+}
+
+
+/* Veckans ringar på Hem */
+.week-rings-head {
+  margin-top: 22px;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: var(--label-track);
+  color: var(--fg-3);
+}
+
+.week-rings {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin: 12px 0 26px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.week-rings:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: var(--r-m);
+}
+
+.ring {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ring-dial {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 96px;
+  aspect-ratio: 1;
+}
+
+.ring-dial svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ring-track {
+  fill: none;
+  stroke: var(--ring-track);
+}
+
+.ring-arc {
+  fill: none;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.6s ease;
+}
+
+.ring--sessions .ring-arc { stroke: var(--ring-sessions); }
+.ring--sets .ring-arc { stroke: var(--ring-sets); }
+.ring--volume .ring-arc { stroke: var(--ring-volume); }
+
+.ring-value {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  padding-top: 32%;
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.ring-num {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: var(--track-heading);
+  color: var(--text);
+}
+
+.ring-goal {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--fg-3);
+  margin-left: 1px;
+}
+
+.ring-label {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: var(--label-track);
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+
+.ring-label .chevron { margin-left: 0.3em; }
+
+/* Nyckeltalsrad: VERSAL etikett till vänster, stort värde till höger */
+.metric-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.metric-row + .metric-row {
+  padding-top: 10px;
+  border-top: 1px solid var(--hair-soft);
+}
+
+.metric-label {
+  padding-top: 0.45rem;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: var(--label-track);
+  color: var(--fg-2);
+}
+
+.metric-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
+}
+
+.metric-value {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--track-heading);
+  line-height: 1.05;
+  color: var(--text);
+}
+
+.metric-unit {
+  margin-left: 0.25em;
+  font-size: 0.55em;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--fg-2);
+}
+
+.trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.trend-arrow {
+  font-size: 0.6rem;
+  line-height: 1;
+}
+
+.trend-arrow--up { color: var(--trend-up); }
+.trend-arrow--down { color: var(--trend-down); }
+
+.session-metrics {
+  margin: 0 12px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  border-radius: var(--radius);
+}
+
+.history-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ── Pulse-tema: komponentöverstyrningar (#78) ─────────────────────────── */
+
+/* Mycket subtil vertikal gradient, nästan svart → kolgrå */
+[data-theme="pulse"] body {
+  background: linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 100%) fixed;
+  background-color: var(--bg);
+}
+
+/* Siffror som tickar eller jämförs: smala och tabulära */
+[data-theme="pulse"] .topbar-elapsed,
+[data-theme="pulse"] .rest-time,
+[data-theme="pulse"] .set-stepper input,
+[data-theme="pulse"] .session-stat-value,
+[data-theme="pulse"] .finish-panel-val,
+[data-theme="pulse"] .progress-summary-value,
+[data-theme="pulse"] .build-total-value,
+[data-theme="pulse"] .plate-chip-weight,
+[data-theme="pulse"] .suggest-weight,
+[data-theme="pulse"] .focus-nav-counter {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rubriker och etiketter: VERSALER med luft mellan bokstäverna */
+[data-theme="pulse"] .home-title,
+[data-theme="pulse"] .login-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+[data-theme="pulse"] .home { padding-top: 28px; }
+[data-theme="pulse"] .home-title { font-size: 2.1rem; }
+
+[data-theme="pulse"] .subtitle,
+[data-theme="pulse"] .tools-section-title,
+[data-theme="pulse"] .session-header h2,
+[data-theme="pulse"] .edit-form-title,
+[data-theme="pulse"] .session-stat-label,
+[data-theme="pulse"] .finish-panel-label,
+[data-theme="pulse"] .progress-summary-label,
+[data-theme="pulse"] .sets-header,
+[data-theme="pulse"] .history-session-note-label,
+[data-theme="pulse"] .picker-field-label,
+[data-theme="pulse"] .build-total-label {
+  font-family: var(--font-display);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--label-track);
+}
+
+[data-theme="pulse"] .subtitle {
+  font-size: 0.85rem;
+  color: var(--fg-2);
+  margin-bottom: 12px;
+}
+
+/* Ett meddelande, inte en rubrik */
+[data-theme="pulse"] .blocked-subtitle {
+  font-family: var(--font);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+[data-theme="pulse"] .tab--center { color: #7d838b; }
+
+[data-theme="pulse"] .session-header h2 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+[data-theme="pulse"] .tools-section-title {
+  font-size: 0.85rem;
+  color: var(--fg-2);
+}
+
+/* Korttitlar som leder vidare */
+[data-theme="pulse"] .pass-card-name,
+[data-theme="pulse"] .history-entry-name,
+[data-theme="pulse"] .active-session-name,
+[data-theme="pulse"] .progress-exercise-item-name {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+}
+
+[data-theme="pulse"] .chevron {
+  font-family: var(--font);
+  font-size: 1.15em;
+  color: var(--fg-2);
+}
+
+/* Kort: platta, utan kantlinjer, mjuka hörn, generös padding */
+[data-theme="pulse"] .pass-card,
+[data-theme="pulse"] .exercise-card,
+[data-theme="pulse"] .history-entry,
+[data-theme="pulse"] .active-session-banner,
+[data-theme="pulse"] .tools-card,
+[data-theme="pulse"] .tools-theme,
+[data-theme="pulse"] .create-template-form,
+[data-theme="pulse"] .edit-exercise-row,
+[data-theme="pulse"] .edit-exercise-edit-form,
+[data-theme="pulse"] .edit-form,
+[data-theme="pulse"] .inline-add-form,
+[data-theme="pulse"] .progress-exercise-item,
+[data-theme="pulse"] .progress-summary-stat,
+[data-theme="pulse"] .progress-session,
+[data-theme="pulse"] .suggest-panel,
+[data-theme="pulse"] .session-metrics,
+[data-theme="pulse"] .migrate-card,
+[data-theme="pulse"] .finish-panel,
+[data-theme="pulse"] .abandon-confirm {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+[data-theme="pulse"] .pass-list { gap: 14px; }
+[data-theme="pulse"] .pass-card { padding: 20px; gap: 6px; }
+[data-theme="pulse"] .pass-card:hover { border-color: transparent; background: #31363c; }
+[data-theme="pulse"] .pass-card-meta { color: var(--fg-2); }
+[data-theme="pulse"] .pass-card-demo { border: 1px dashed var(--hair); }
+[data-theme="pulse"] .pass-card-hint { opacity: 1; color: var(--fg-3); }
+[data-theme="pulse"] .card-menu { top: 12px; right: 12px; }
+
+[data-theme="pulse"] .demo-badge,
+[data-theme="pulse"] .custom-badge {
+  font-family: var(--font-display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border: none;
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+
+/* Statuschip i grönt: klart, PR, "bra" */
+[data-theme="pulse"] .pr-flag,
+[data-theme="pulse"] .pr-badge,
+[data-theme="pulse"] .set-pr-badge {
+  font-family: var(--font-display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--green);
+  background: rgba(76, 217, 100, 0.14);
+  border: none;
+  border-radius: 6px;
+}
+
+[data-theme="pulse"] .active-session-banner { padding: 18px 20px; }
+[data-theme="pulse"] .active-dot { background: var(--green); }
+
+/* Primär CTA: vit med mörk text */
+[data-theme="pulse"] .resume-btn,
+[data-theme="pulse"] .finish-panel-save,
+[data-theme="pulse"] .login-btn,
+[data-theme="pulse"] .migrate-btn,
+[data-theme="pulse"] .edit-add-btn,
+[data-theme="pulse"] .suggest-apply-btn,
+[data-theme="pulse"] .picker-create-submit {
+  background: var(--pulse-cta);
+  color: var(--pulse-cta-ink);
+  border: none;
+  border-radius: 14px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+[data-theme="pulse"] .resume-btn:hover,
+[data-theme="pulse"] .finish-panel-save:hover,
+[data-theme="pulse"] .login-btn:hover,
+[data-theme="pulse"] .edit-add-btn:hover { background: #ffffff; }
+
+[data-theme="pulse"] .edit-add-btn:disabled {
+  background: var(--surface2);
+  color: var(--fg-3);
+}
+
+/* Sekundära breda knappar: mörkgrå med VERSAL etikett */
+[data-theme="pulse"] .create-template-btn,
+[data-theme="pulse"] .add-exercise-btn,
+[data-theme="pulse"] .progress-nav-btn,
+[data-theme="pulse"] .finish-panel-back,
+[data-theme="pulse"] .inline-cancel-btn,
+[data-theme="pulse"] .focus-next-btn,
+[data-theme="pulse"] .tools-logout {
+  background: var(--surface);
+  border: none;
+  border-radius: 14px;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+[data-theme="pulse"] .create-template-btn:hover,
+[data-theme="pulse"] .add-exercise-btn:hover,
+[data-theme="pulse"] .progress-nav-btn:hover {
+  background: var(--surface2);
+  color: var(--text);
+}
+
+[data-theme="pulse"] .tools-logout { color: var(--danger); }
+[data-theme="pulse"] .finish-panel-back { background: var(--surface2); }
+
+/* Flikraden: mörk, halvgenomskinlig pill. Aktiv flik vit, övriga grå. */
+[data-theme="pulse"] .tabbar {
+  border-color: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="pulse"] .tab {
+  color: #7d838b;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+[data-theme="pulse"] .tab--active { color: #ffffff; }
+
+/* Samma höjd som mittknappen, så att alla etiketter hamnar på en linje */
+[data-theme="pulse"] .tab-icon {
+  height: 32px;
+  align-items: center;
+}
+[data-theme="pulse"] .tab--active::before { content: none; }
+
+/* Mittknappen ligger i pillret: vit rundad kvadrat med mörk ikon */
+[data-theme="pulse"] .tab--center {
+  justify-content: center;
+  gap: 3px;
+  padding-bottom: 0;
+}
+
+[data-theme="pulse"] .tab-fab {
+  position: static;
+  transform: none;
+  width: 46px;
+  height: 32px;
+  border: none;
+  border-radius: 12px;
+  background: var(--pulse-cta);
+  color: var(--pulse-cta-ink);
+  box-shadow: none;
+}
+
+[data-theme="pulse"] .tab-fab svg { width: 18px; height: 18px; }
+[data-theme="pulse"] .tab--center:active .tab-fab { transform: scale(0.93); }
+[data-theme="pulse"] .tab--center.tab--active .tab-fab { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.18); }
+
+/* Passvyn */
+[data-theme="pulse"] .session-chrome {
+  background: rgba(22, 24, 27, 0.88);
+  border-bottom-color: var(--hair-soft);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+[data-theme="pulse"] .topbar-name {
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+[data-theme="pulse"] .topbar-meta { font-family: var(--font-display); font-size: 0.82rem; letter-spacing: 0.04em; }
+[data-theme="pulse"] .topbar-btn--finish { color: var(--green); }
+[data-theme="pulse"] .topbar-btn--finish:hover { background: var(--green); color: #0d2614; border-color: var(--green); }
+[data-theme="pulse"] .session-progress-fill { background: var(--green); }
+
+[data-theme="pulse"] .rest-strip { background: rgba(59, 142, 240, 0.12); }
+[data-theme="pulse"] .rest-time { font-size: 1.15rem; }
+
+[data-theme="pulse"] .session-sheet {
+  background: var(--surface);
+  border-bottom: none;
+  border-radius: 0 0 var(--r-l) var(--r-l);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme="pulse"] .exercises { gap: 14px; }
+
+[data-theme="pulse"] .exercise-card {
+  padding: 18px 16px;
+  border-left: 3px solid transparent;
+}
+
+[data-theme="pulse"] .exercise-card.ex-started { border-left-color: var(--accent); }
+[data-theme="pulse"] .exercise-card.ex-done { border-left-color: var(--green); }
+
+[data-theme="pulse"] .exercise-name {
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+[data-theme="pulse"] .exercise-meta { color: var(--fg-2); }
+
+[data-theme="pulse"] .set-stepper,
+[data-theme="pulse"] .rir-btn,
+[data-theme="pulse"] .done-btn {
+  background: #22262a;
+  border-color: transparent;
+}
+
+[data-theme="pulse"] .set-stepper:focus-within { border-color: var(--accent); }
+
+[data-theme="pulse"] .set-stepper input {
+  font-size: 1.2rem !important;
+  font-weight: 600;
+}
+
+[data-theme="pulse"] .done-btn.done-active {
+  background: var(--green);
+  border-color: var(--green);
+  color: #0d2614;
+}
+
+[data-theme="pulse"] .superset-btn {
+  border-color: var(--hair);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* Två små kort sida vid sida, etikett överst och stort tal under */
+[data-theme="pulse"] .session-stats-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 0 12px;
+  border-top: none;
+}
+
+[data-theme="pulse"] .session-stat {
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 14px 16px 12px;
+  background: var(--surface);
+  border-radius: var(--r-m);
+}
+
+[data-theme="pulse"] .session-stat-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--fg-2);
+}
+
+[data-theme="pulse"] .session-stat-value {
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+[data-theme="pulse"] .session-metrics {
+  margin-top: 12px;
+  padding: 16px;
+}
+
+[data-theme="pulse"] .rest-action,
+[data-theme="pulse"] .rest-preset {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  letter-spacing: 0.03em;
+}
+
+[data-theme="pulse"] .finish-panel { background: var(--surface); }
+[data-theme="pulse"] .finish-panel-val { font-size: 2rem; font-weight: 600; }
+
+[data-theme="pulse"] .session-note,
+[data-theme="pulse"] .exercise-comment,
+[data-theme="pulse"] .edit-input,
+[data-theme="pulse"] .plate-input,
+[data-theme="pulse"] .progress-search,
+[data-theme="pulse"] .login-input,
+[data-theme="pulse"] .picker-trigger {
+  background: #22262a;
+  border-color: transparent;
+  border-radius: 14px;
+}
+
+[data-theme="pulse"] .session-note:focus,
+[data-theme="pulse"] .exercise-comment:focus,
+[data-theme="pulse"] .edit-input:focus,
+[data-theme="pulse"] .plate-input:focus,
+[data-theme="pulse"] .progress-search:focus,
+[data-theme="pulse"] .login-input:focus {
+  border-color: var(--accent);
+}
+
+[data-theme="pulse"] .login-input { background: var(--surface); }
+
+/* Historik */
+[data-theme="pulse"] .history { gap: 14px; }
+[data-theme="pulse"] .history-entry-header { padding: 18px 20px 12px; }
+[data-theme="pulse"] .history-entry-body { padding: 14px 20px 16px; }
+[data-theme="pulse"] .history-entry-date { color: var(--fg-2); }
+
+[data-theme="pulse"] .history-set-chip,
+[data-theme="pulse"] .orm-badge,
+[data-theme="pulse"] .duration-badge {
+  background: #22262a;
+  border-color: transparent;
+}
+
+[data-theme="pulse"] .history-set-chip--warmup { border: 1px dashed var(--hair); }
+
+[data-theme="pulse"] .history-expand-btn {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 0.78rem;
+}
+
+[data-theme="pulse"] .progress-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: auto;
+  margin: 0 12px;
+  padding: 16px 20px;
+}
+
+/* Utveckling */
+[data-theme="pulse"] .progress-summary-stat {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 14px 12px 12px;
+  text-align: left;
+}
+
+[data-theme="pulse"] .progress-summary-label {
+  margin-top: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--fg-2);
+  line-height: 1.2;
+}
+
+[data-theme="pulse"] .progress-summary-value {
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+[data-theme="pulse"] .progress-session-template { color: var(--fg-2); }
+[data-theme="pulse"] .progress-delta--up { color: var(--green); }
+[data-theme="pulse"] .progress-bar-fill { background: var(--accent); }
+[data-theme="pulse"] .progress-session-date { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.04em; }
+
+/* Kortmeny och ark */
+[data-theme="pulse"] .card-menu-pop {
+  background: #33383e;
+  border-color: transparent;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme="pulse"] .card-menu-item:hover { background: rgba(255, 255, 255, 0.06); }
+
+[data-theme="pulse"] .picker {
+  border: none;
+  border-radius: var(--r-l) var(--r-l) 0 0;
+}
+
+[data-theme="pulse"] .picker-title {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 1.05rem;
+}
+
+[data-theme="pulse"] .picker-chip {
+  background: #22262a;
+  border-color: transparent;
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.8rem;
+}
+
+[data-theme="pulse"] .picker-chip--active {
+  background: var(--pulse-cta);
+  color: var(--pulse-cta-ink);
+  border-color: var(--pulse-cta);
+}
+
+/* Verktyg */
+[data-theme="pulse"] .tools { gap: 24px; }
+[data-theme="pulse"] .tools-card { padding: 18px; }
+[data-theme="pulse"] .tools-theme { padding: 14px 6px; }
+[data-theme="pulse"] .tools-theme--active {
+  background: var(--surface2);
+  box-shadow: inset 0 0 0 2px var(--text);
+  color: var(--text);
+}
+
+[data-theme="pulse"] .plate-tabs { background: #22262a; }
+[data-theme="pulse"] .plate-tab-active { background: var(--surface2); }
+[data-theme="pulse"] .plate-chip,
+[data-theme="pulse"] .build-total,
+[data-theme="pulse"] .build-btn { background: #22262a; border-color: transparent; }
+
+/* Inloggning */
+[data-theme="pulse"] .login-screen { background: transparent; }
+[data-theme="pulse"] .login-title { font-size: 2.4rem; }
+
+[data-theme="pulse"] .progress-exercise-item-name { letter-spacing: 0.05em; }
+[data-theme="pulse"] .progress-exercise-item-meta { white-space: nowrap; color: var(--fg-2); }
+[data-theme="pulse"] .guide-title {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
 }

@@ -13,6 +13,7 @@ import { mergeRegistry, ownEntry } from "./data/exerciseRegistry";
 import * as db from "./lib/db";
 import { latestExerciseByKey, buildTemplateExercises } from "./lib/exerciseName";
 import { maxWeightByKey } from "./lib/pr";
+import { previousLogOf, logVolume } from "./lib/stats";
 import { exportTemplateToOpenGym } from "./lib/openGymPlan";
 import { useTheme } from "./hooks/useTheme";
 import { useRestTimer } from "./hooks/useRestTimer";
@@ -255,6 +256,13 @@ export default function App() {
     return maxWeightByKey(logs, customNames, templateExercises);
   }
 
+  // Volume of the last logged session of this template, for the session's
+  // "last time" comparison
+  function previousTemplateVolume(templateId) {
+    const prev = previousLogOf({ id: null, templateId, date: new Date().toISOString() }, logs);
+    return prev ? logVolume(prev) : null;
+  }
+
   function hasLocalData() {
     return (
       localStorage.getItem("workout-logs") ||
@@ -301,6 +309,7 @@ export default function App() {
           onDuplicateTemplate={duplicateTemplate}
           onExportTemplate={(t) => exportTemplateToOpenGym(mergedTemplate(t), previousExercises(), customNames)}
           onDeleteTemplate={removeCustomTemplate}
+          onOpenHistory={() => navigate("history")}
         />
       )}
       {view === "edit" && activeTemplate && (
@@ -322,6 +331,7 @@ export default function App() {
           savedSets={activeSession?.templateId === activeTemplate.id ? activeSession.sets : null}
           previousExercises={previousExercises()}
           previousMaxWeights={previousMaxWeights()}
+          previousVolume={previousTemplateVolume(activeTemplate.id)}
           customNames={customNames}
           registry={registry}
           onCreateRegistryExercise={createRegistryExercise}

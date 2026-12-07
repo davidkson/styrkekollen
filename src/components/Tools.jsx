@@ -2,6 +2,7 @@ import PlateCalculator from "./PlateCalculator";
 import { THEMES, THEME_ICONS } from "../hooks/useTheme";
 
 const THEME_LABELS = {
+  pulse: "Pulse",
   dark: "Mörkt",
   light: "Ljust",
   ember: "Ember",

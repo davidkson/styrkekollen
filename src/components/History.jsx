@@ -6,6 +6,8 @@ import { isWarmup, workingSets } from "../lib/warmup";
 import { rirSuffix } from "../lib/rir";
 import { logsToOpenGymCsv } from "../lib/openGymExport";
 import { deliverFile } from "../lib/deliverFile";
+import { logVolume, logSetCount, previousLogOf, formatKg } from "../lib/stats";
+import { MetricRow, Trend } from "./Metrics";
 
 function formatTime(iso) {
   return new Date(iso).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
@@ -119,6 +121,7 @@ export default function History({ logs, customNames, templateExercises, onDelete
       {logs.length > 0 && (
         <button className="progress-nav-btn" onClick={onProgress}>
           Övningsutveckling
+          <span className="chevron" aria-hidden="true">›</span>
         </button>
       )}
 
@@ -137,11 +140,10 @@ export default function History({ logs, customNames, templateExercises, onDelete
         const prs = getPRs(log, logs, keyFor);
         const hasPR = Object.keys(prs).length > 0;
         // Warm-up sets are shown but not counted
-        const doneSets = log.exercises.reduce((n, ex) => n + workingSets(ex.sets).filter((s) => s.done || s.weight || s.reps).length, 0);
+        const doneSets = logSetCount(log);
         const exCount = log.exercises.filter((ex) => workingSets(ex.sets).some((s) => s.done || s.weight || s.reps)).length;
-        const volume = log.exercises.reduce((sum, ex) =>
-          sum + workingSets(ex.sets).filter((s) => s.weight && s.reps)
-            .reduce((s2, s) => s2 + parseFloat(s.weight) * parseInt(s.reps), 0), 0);
+        const volume = logVolume(log);
+        const prev = expanded ? previousLogOf(log, logs) : null;
 
         return (
           <div key={log.id} className={`history-entry${expanded ? " history-entry--expanded" : ""}`}>
@@ -149,7 +151,7 @@ export default function History({ logs, customNames, templateExercises, onDelete
             <div className="history-entry-header" onClick={() => toggleExpand(log.id)} style={{ cursor: "pointer" }}>
               <div className="history-entry-meta">
                 <div className="history-entry-top">
-                  <span className="history-entry-name">{log.templateName}</span>
+                  <span className="history-entry-name">{log.templateName}<span className="chevron" aria-hidden="true">›</span></span>
                   {hasPR && <span className="pr-flag">PR</span>}
                 </div>
                 <div className="history-entry-date">
@@ -215,6 +217,21 @@ export default function History({ logs, customNames, templateExercises, onDelete
                     <button className="timestamp-edit-btn" onClick={() => startEditing(log)} title="Ändra tider"><IconPencil /></button>
                   </div>
                 ) : null}
+
+                {/* Key metrics vs the previous session of the same template */}
+                <div className="history-metrics">
+                  <MetricRow
+                    label="Volym"
+                    value={formatKg(volume)}
+                    unit="kg"
+                    trend={prev ? <Trend current={volume} previous={logVolume(prev)} format={(v) => `${formatKg(v)} kg`} /> : null}
+                  />
+                  <MetricRow
+                    label="Arbetsset"
+                    value={doneSets}
+                    trend={prev ? <Trend current={doneSets} previous={logSetCount(prev)} format={(v) => `${v} set`} /> : null}
+                  />
+                </div>
 
                 {/* Session note */}
                 {log.note && (
