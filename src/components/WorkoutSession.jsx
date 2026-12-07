@@ -10,6 +10,8 @@ import { fmt } from "../hooks/useRestTimer";
 import { useWakeLock } from "../hooks/useWakeLock";
 import { IconPencil } from "./icons";
 import PixelBuddy from "./PixelBuddy";
+import ExerciseGuideSheet from "./ExerciseGuideSheet";
+import { findGuide } from "../data/exerciseGuides";
 import { readBuddyPref, writeBuddyPref } from "../lib/buddyPref";
 
 const EMPTY_FORM = { name: "", sets: "3", repsRange: "8–12", rest: "60 sek", bodyweight: false };
@@ -174,7 +176,8 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
   const [editingName, setEditingName] = useState(null);
   const [nameInput, setNameInput] = useState("");
   const [sessionNote, setSessionNote] = useState("");
-  // Vad som fälls ut under toppraden: meny, avbryt-bekräftelse eller spara-bekräftelse
+  // Vad som fälls ut under toppraden: meny, avbryt-bekräftelse, spara-bekräftelse
+  // eller en övningsguide ("guide:<övnings-id>")
   const [sheet, setSheet] = useState(null);
   const [restOpen, setRestOpen] = useState(false);
   const menuRef = useRef(null);
@@ -469,6 +472,10 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
     sum + workingSets(ex.sets).filter((s) => s.done && s.weight && s.reps)
       .reduce((s2, s) => s2 + parseFloat(s.weight) * parseInt(s.reps), 0), 0);
 
+  const guideEx = sheet?.startsWith("guide:") ? exercises.find((ex) => `guide:${ex.id}` === sheet) : null;
+  const guideName = guideEx ? customNames[guideEx.id] ?? guideEx.name : null;
+  const guide = guideName ? findGuide(guideName) : null;
+
   const restVisible = timer.running || timer.done || restOpen;
   // A paused mid-rest timer still counts as resting for the buddy
   const resting = timer.running || (!timer.done && timer.remaining !== timer.preset);
@@ -605,6 +612,10 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
           </div>
         )}
 
+        {guide && (
+          <ExerciseGuideSheet key={guideEx.id} name={guideName} guide={guide} onClose={() => setSheet(null)} />
+        )}
+
         {sheet === "finish" && (
           <div className="session-sheet">
             <div className="finish-panel">
@@ -654,6 +665,7 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
           const suggestion = ex.bodyweight ? null : analyzeSuggestion(exSets, ex.repsRange);
           const prs = prSets(ex, exSets);
           const labels = setLabels(exSets);
+          const hasGuide = !!findGuide(customNames[ex.id] ?? ex.name);
 
           return (
             <div
@@ -680,6 +692,18 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
                   <>
                     {customNames[ex.id] ?? ex.name}
                     {(isSupTop || isSupBottom) && <span className="superset-badge">SS</span>}
+                    {hasGuide && (
+                      <button
+                        type="button"
+                        className={`guide-btn${sheet === `guide:${ex.id}` ? " guide-btn--active" : ""}`}
+                        onClick={() => openSheet(`guide:${ex.id}`)}
+                        aria-expanded={sheet === `guide:${ex.id}`}
+                        title="Visa teknik"
+                        aria-label="Visa teknik"
+                      >
+                        ⓘ
+                      </button>
+                    )}
                     <button className="rename-btn" onClick={() => { setNameInput(customNames[ex.id] ?? ex.name); setEditingName(ex.id); }} title="Byt namn"><IconPencil /></button>
                   </>
                 )}

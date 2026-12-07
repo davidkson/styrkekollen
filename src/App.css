@@ -1450,6 +1450,164 @@ button {
   justify-content: flex-end;
 }
 
+/* ÖVNINGSGUIDE — ⓘ vid övningsnamnet fäller ut ett ark med animerad figur,
+   tempo och tekniktips. Figuren ritas i SVG med temats färger. */
+.guide-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  margin: -6px -4px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.guide-btn:hover,
+.guide-btn--active {
+  color: var(--accent);
+}
+
+.guide-sheet {
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.guide-panel {
+  max-width: 520px;
+  margin: 0 auto;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-l);
+  padding: 12px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.guide-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.guide-title {
+  flex: 1;
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: var(--track-heading);
+  color: var(--text);
+}
+
+.guide-close {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 1rem;
+  padding: 6px 8px;
+  margin: -6px -8px -6px 0;
+  cursor: pointer;
+}
+
+.guide-close:hover { color: var(--text); }
+
+.guide-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.guide-tempo {
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.guide-play {
+  flex-shrink: 0;
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 999px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 6px 14px;
+  cursor: pointer;
+}
+
+.guide-tips {
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.guide-tips li::marker { color: var(--accent); }
+
+.fig {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.fig-phase {
+  min-height: 1.4em;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.fig-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 36vh;
+}
+
+.fig-floor { stroke: var(--hair); stroke-width: 2; stroke-linecap: round; fill: none; }
+.fig-pad { stroke: var(--fg-3); stroke-width: 10; stroke-linecap: round; opacity: 0.5; fill: none; }
+.fig-frame { stroke: var(--fg-3); stroke-width: 3; stroke-linecap: round; opacity: 0.45; fill: none; }
+.fig-bar { stroke: var(--fg-2); stroke-width: 5; stroke-linecap: round; fill: none; }
+.fig-knob { fill: var(--fg-2); }
+.fig-box { fill: var(--surface); stroke: var(--fg-3); stroke-width: 2; }
+
+.fig-limb,
+.fig-torso {
+  stroke: var(--text);
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fig-limb { stroke-width: 8; }
+.fig-limb--far { opacity: 0.35; }
+.fig-torso { stroke-width: 11; }
+.fig-torso--front { stroke-width: 9; }
+.fig-head { fill: var(--text); }
+.fig-muscle { fill: var(--accent); }
+.fig-plate { fill: var(--fg-3); fill-opacity: 0.12; stroke: var(--fg-2); stroke-width: 2.5; stroke-opacity: 0.75; }
+.fig-plate--held { fill: var(--surface); fill-opacity: 0.85; stroke-opacity: 1; }
+.fig-gear { fill: var(--fg-2); }
+.fig-gear-hub { fill: var(--fg-2); }
+.fig-gear .fig-gear-hub { fill: var(--surface); }
+.fig-band { stroke: var(--fg-2); stroke-width: 3; stroke-linecap: round; fill: none; }
+
 /* HISTORY */
 .history {
   display: flex;
