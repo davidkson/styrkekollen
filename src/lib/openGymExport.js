@@ -1,7 +1,7 @@
 // Export the workout history as a CSV that openGym can import
 // (Settings → Data & backup → Import from another app). One row per completed set.
 // openGym recognizes warm-ups by /warm/i in the "set type" column.
-import { resolveExerciseName, exerciseKey } from "./exerciseName";
+import { logExerciseName, exerciseKey } from "./exerciseName";
 import { isWarmup } from "./warmup";
 
 const HEADER = ["workout name", "exercise", "date", "end time", "weight kg", "reps", "rir", "set type", "notes", "workout notes"];
@@ -77,7 +77,7 @@ export function logsToOpenGymCsv(logs, customNames, templateExercises) {
     let firstLogRow = true;
 
     for (const ex of log.exercises ?? []) {
-      const name = resolveExerciseName(ex.exerciseId, log.templateId, customNames, templateExercises);
+      const name = logExerciseName(log, ex, customNames, templateExercises);
       const exportName = englishExerciseName(name, ex.exerciseId);
       let firstExRow = true;
 

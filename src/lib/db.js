@@ -49,16 +49,46 @@ export async function deleteLog(id) {
 
 // --- Custom exercises ---
 
+// The user's own exercise registry entries live in custom_exercises under this
+// reserved template id. It is not a template: getCustomExercises leaves it out.
+export const REGISTRY_TEMPLATE_ID = "__registry__";
+
 export async function getCustomExercises() {
-  const { data, error } = await supabase.from("custom_exercises").select("*");
+  const { data, error } = await supabase
+    .from("custom_exercises")
+    .select("*")
+    .neq("template_id", REGISTRY_TEMPLATE_ID);
   if (error) throw error;
-  return Object.fromEntries((data ?? []).map((row) => [row.template_id, row.exercises]));
+  return Object.fromEntries(
+    (data ?? [])
+      .filter((row) => row.template_id !== REGISTRY_TEMPLATE_ID)
+      .map((row) => [row.template_id, row.exercises])
+  );
 }
 
 export async function upsertCustomExercises(templateId, exercises) {
   const { error } = await supabase
     .from("custom_exercises")
     .upsert({ template_id: templateId, exercises });
+  if (error) throw error;
+}
+
+// --- Exercise registry (the user's own entries) ---
+
+export async function getRegistryExercises() {
+  const { data, error } = await supabase
+    .from("custom_exercises")
+    .select("exercises")
+    .eq("template_id", REGISTRY_TEMPLATE_ID)
+    .maybeSingle();
+  if (error) throw error;
+  return Array.isArray(data?.exercises) ? data.exercises : [];
+}
+
+export async function upsertRegistryExercises(entries) {
+  const { error } = await supabase
+    .from("custom_exercises")
+    .upsert({ template_id: REGISTRY_TEMPLATE_ID, exercises: entries });
   if (error) throw error;
 }
 
@@ -101,6 +131,7 @@ export async function deleteCustomTemplate(id) {
 }
 
 export async function deleteCustomExercisesForTemplate(templateId) {
+  if (templateId === REGISTRY_TEMPLATE_ID) return;
   const { error } = await supabase.from("custom_exercises").delete().eq("template_id", templateId);
   if (error) throw error;
 }

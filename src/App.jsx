@@ -9,6 +9,7 @@ import MigratePrompt from "./components/MigratePrompt";
 import Tools from "./components/Tools";
 import TabBar from "./components/TabBar";
 import { workoutTemplates } from "./data/workouts";
+import { mergeRegistry, ownEntry } from "./data/exerciseRegistry";
 import * as db from "./lib/db";
 import { latestExerciseByKey, buildTemplateExercises } from "./lib/exerciseName";
 import { maxWeightByKey } from "./lib/pr";
@@ -28,6 +29,7 @@ export default function App() {
   const [customNames, setCustomNames] = useState({});
   const [customExercises, setCustomExercises] = useState({});
   const [customTemplates, setCustomTemplates] = useState([]);
+  const [registryCustom, setRegistryCustom] = useState([]);
   const [activeSession, setActiveSession] = useState(null);
   const [view, setView] = useState("home");
   const [activeTemplate, setActiveTemplate] = useState(null);
@@ -36,6 +38,7 @@ export default function App() {
     () => buildTemplateExercises(workoutTemplates, customExercises),
     [customExercises]
   );
+  const registry = useMemo(() => mergeRegistry(registryCustom), [registryCustom]);
 
   // Swipe back only inside a tab — never between tabs. "edit" is the only
   // sub-view of a tab (it hangs off the home tab), so that is the only place
@@ -53,12 +56,13 @@ export default function App() {
   async function loadAll() {
     setLoading(true);
     try {
-      let [logsData, customEx, names, session, customTpls] = await Promise.all([
+      let [logsData, customEx, names, session, customTpls, registryEx] = await Promise.all([
         db.getLogs(),
         db.getCustomExercises(),
         db.getExerciseNames(),
         db.getActiveSession(),
         db.getCustomTemplates(),
+        db.getRegistryExercises(),
       ]);
 
       // Seed/sync built-in templates to DB
@@ -84,6 +88,7 @@ export default function App() {
       setCustomNames(names);
       setActiveSession(session);
       setCustomTemplates(customTpls);
+      setRegistryCustom(registryEx);
     } finally {
       setLoading(false);
     }
@@ -96,9 +101,13 @@ export default function App() {
     };
   }
 
-  async function renameExercise(exerciseId, name) {
-    setCustomNames((prev) => ({ ...prev, [exerciseId]: name }));
-    await db.upsertExerciseName(exerciseId, name);
+  // A new entry of the user's own in the exercise registry, returned for picking
+  async function createRegistryExercise({ name, group, equipment, bodyweight }) {
+    const entry = { id: `custom-${crypto.randomUUID()}`, name, group, equipment, bodyweight };
+    const updated = [...registryCustom, entry];
+    await db.upsertRegistryExercises(updated);
+    setRegistryCustom(updated);
+    return ownEntry(entry);
   }
 
   async function addExercise(templateId, exercise) {
@@ -298,6 +307,8 @@ export default function App() {
         <EditPass
           template={activeTemplate}
           customExercises={customExercises[activeTemplate.id]}
+          registry={registry}
+          onCreateRegistryExercise={createRegistryExercise}
           onAdd={(ex) => addExercise(activeTemplate.id, ex)}
           onRemove={(id) => removeExercise(activeTemplate.id, id)}
           onReorder={(ordered) => { setCustomExercises((prev) => ({ ...prev, [activeTemplate.id]: ordered })); db.upsertCustomExercises(activeTemplate.id, ordered); }}
@@ -312,9 +323,10 @@ export default function App() {
           previousExercises={previousExercises()}
           previousMaxWeights={previousMaxWeights()}
           customNames={customNames}
+          registry={registry}
+          onCreateRegistryExercise={createRegistryExercise}
           startedAt={activeSession?.startedAt}
           timer={timer}
-          onRename={renameExercise}
           onSave={saveSessionState}
           onAddExercise={(ex) => addExercise(activeTemplate.id, ex)}
           onFinish={finishWorkout}

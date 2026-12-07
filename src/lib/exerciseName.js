@@ -7,6 +7,15 @@ export function resolveExerciseName(exerciseId, templateId, customNames, customE
   return customExercises?.[templateId]?.find((e) => e.id === exerciseId)?.name ?? exerciseId;
 }
 
+// Display name of an exercise entry in a log. Logs saved since #76 carry the
+// name the exercise had in that session (a "Byt övning" swap included), so a
+// later rename or swap never relabels them. Older logs have no snapshot and
+// resolve through customNames and the template as before.
+export function logExerciseName(log, ex, customNames, customExercises) {
+  if (ex?.name) return ex.name;
+  return resolveExerciseName(ex?.exerciseId, log?.templateId, customNames, customExercises);
+}
+
 // Normalized grouping key for an exercise. The same exercise has different ids
 // in different templates, so progress/PR logic groups by name instead.
 // Falls back to the id when the name is empty or just the unresolved id, so
@@ -29,7 +38,7 @@ export function latestExerciseByKey(logs, customNames, templateExercises) {
       const sets = workingSets(ex.sets);
       // Skip entries left empty so they don't hide older real numbers
       if (!sets.some((s) => s.weight || s.reps)) continue;
-      const name = resolveExerciseName(ex.exerciseId, log.templateId, customNames, templateExercises);
+      const name = logExerciseName(log, ex, customNames, templateExercises);
       const key = exerciseKey(name, ex.exerciseId);
       if (!latest[key]) latest[key] = { ...ex, sets, date: log.date };
     }

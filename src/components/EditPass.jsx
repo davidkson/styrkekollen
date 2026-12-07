@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { IconLock, IconPencil } from "./icons";
+import ExercisePicker, { PickerTrigger } from "./ExercisePicker";
 
 const EMPTY_FORM = { name: "", sets: "3", repsRange: "8–12", rest: "60 sek", bodyweight: false };
 
-export default function EditPass({ template, customExercises, onAdd, onRemove, onReorder, onUpdate, onBack }) {
+export default function EditPass({ template, customExercises, registry, onCreateRegistryExercise, onAdd, onRemove, onReorder, onUpdate, onBack }) {
   const [form, setForm] = useState(EMPTY_FORM);
+  // "add" or "edit" while the exercise picker is open for that form
+  const [picking, setPicking] = useState(null);
   const [error, setError] = useState("");
   const [editingExId, setEditingExId] = useState(null);
   const [editForm, setEditForm] = useState(null);
@@ -35,6 +38,24 @@ export default function EditPass({ template, customExercises, onAdd, onRemove, o
     });
   }
 
+  // Picking for the add form fills in the registry defaults (still editable);
+  // picking for an existing exercise changes only its name
+  function handlePick(entry) {
+    if (picking === "add") {
+      setForm({
+        name: entry.name,
+        sets: String(entry.sets),
+        repsRange: entry.repsRange,
+        rest: entry.rest,
+        bodyweight: entry.bodyweight ?? false,
+      });
+      setError("");
+    } else if (picking === "edit") {
+      setEditForm((prev) => (prev ? { ...prev, name: entry.name } : prev));
+    }
+    setPicking(null);
+  }
+
   function saveEdit(e) {
     e.preventDefault();
     const setsNum = parseInt(editForm.sets);
@@ -52,7 +73,7 @@ export default function EditPass({ template, customExercises, onAdd, onRemove, o
 
   function submit(e) {
     e.preventDefault();
-    if (!form.name.trim()) { setError("Namn krävs"); return; }
+    if (!form.name.trim()) { setError("Välj en övning"); return; }
     const setsNum = parseInt(form.sets);
     if (!setsNum || setsNum < 1) { setError("Ange minst 1 set"); return; }
     onAdd({
@@ -82,8 +103,7 @@ export default function EditPass({ template, customExercises, onAdd, onRemove, o
           if (editingExId === ex.id && editForm) {
             return (
               <form key={ex.id} className="edit-exercise-edit-form" onSubmit={saveEdit}>
-                <input className="edit-input" placeholder="Namn på övningen"
-                  value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
+                <PickerTrigger name={editForm.name} onClick={() => setPicking("edit")} />
                 <div className="edit-row-inputs">
                   <label>
                     <span>Set</span>
@@ -144,12 +164,7 @@ export default function EditPass({ template, customExercises, onAdd, onRemove, o
       <form className="edit-form" onSubmit={submit}>
         <div className="edit-form-title">Lägg till övning</div>
         {error && <p className="edit-error">{error}</p>}
-        <input
-          className="edit-input"
-          placeholder="Namn på övningen"
-          value={form.name}
-          onChange={(e) => setForm({ ...form, name: e.target.value })}
-        />
+        <PickerTrigger name={form.name} onClick={() => setPicking("add")} />
         <div className="edit-row-inputs">
           <label>
             <span>Set</span>
@@ -173,6 +188,17 @@ export default function EditPass({ template, customExercises, onAdd, onRemove, o
         </label>
         <button type="submit" className="edit-add-btn">+ Lägg till</button>
       </form>
+
+      {picking && (
+        <ExercisePicker
+          title={picking === "edit" ? "Byt övning" : "Välj övning"}
+          registry={registry}
+          currentName={picking === "edit" ? editForm?.name : form.name}
+          onPick={handlePick}
+          onCreate={onCreateRegistryExercise}
+          onClose={() => setPicking(null)}
+        />
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { resolveExerciseName, exerciseKey } from "./exerciseName";
+import { logExerciseName, exerciseKey } from "./exerciseName";
 import { isWarmup, workingSets } from "./warmup";
 
 // Weight in kg as a number; accepts a decimal comma ("82,5"). Empty or invalid -> 0.
@@ -21,7 +21,7 @@ export function maxWeightByKey(logs, customNames, templateExercises) {
     for (const ex of log.exercises ?? []) {
       const w = maxWeight(ex.sets?.filter((s) => s.done));
       if (w === 0) continue;
-      const name = resolveExerciseName(ex.exerciseId, log.templateId, customNames, templateExercises);
+      const name = logExerciseName(log, ex, customNames, templateExercises);
       const key = exerciseKey(name, ex.exerciseId);
       if (w > (best[key] ?? 0)) best[key] = w;
     }

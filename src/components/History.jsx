@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { IconPencil } from "./icons";
-import { resolveExerciseName, exerciseKey } from "../lib/exerciseName";
+import { logExerciseName, exerciseKey } from "../lib/exerciseName";
 import { maxWeight } from "../lib/pr";
 import { isWarmup, workingSets } from "../lib/warmup";
 import { rirSuffix } from "../lib/rir";
@@ -100,12 +100,12 @@ export default function History({ logs, customNames, templateExercises, onDelete
     setEditingId(null);
   }
 
-  function exerciseName(templateId, exerciseId) {
-    return resolveExerciseName(exerciseId, templateId, customNames, templateExercises);
+  function exerciseName(log, ex) {
+    return logExerciseName(log, ex, customNames, templateExercises);
   }
 
   function keyFor(ex, log) {
-    return exerciseKey(exerciseName(log.templateId, ex.exerciseId), ex.exerciseId);
+    return exerciseKey(exerciseName(log, ex), ex.exerciseId);
   }
 
   return (
@@ -233,7 +233,7 @@ export default function History({ logs, customNames, templateExercises, onDelete
                     return (
                       <div key={ex.exerciseId} className={`history-exercise${isPR ? " history-exercise--pr" : ""}`}>
                         <span className="history-ex-name">
-                          {exerciseName(log.templateId, ex.exerciseId)}
+                          {exerciseName(log, ex)}
                           {isPR && <span className="pr-badge">PR {prs[ex.exerciseId]}kg</span>}
                         </span>
                         <span className="history-ex-sets">

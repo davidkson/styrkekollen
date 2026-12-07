@@ -3649,3 +3649,322 @@ button {
 @media (prefers-reduced-motion: reduce) {
   .buddy-confetti { display: none; }
 }
+
+/* EXERCISE PICKER — gemensam övningsväljare (register + egna övningar).
+   Ett ark nerifrån på mobil, en centrerad panel på bredare skärmar. Panelen
+   lägger --surface över ogenomskinlig --bg, så även glastemats genomskinliga
+   yta blir läsbar ovanpå innehållet bakom. */
+.picker-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: color-mix(in srgb, var(--bg) 55%, rgba(0, 0, 0, 0.55));
+}
+
+.picker {
+  width: 100%;
+  max-width: 560px;
+  height: min(88dvh, 720px);
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(var(--surface), var(--surface)), var(--bg);
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: var(--r-l) var(--r-l) 0 0;
+  box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.3);
+  padding-bottom: env(safe-area-inset-bottom);
+  overflow: hidden;
+}
+
+@media (min-width: 600px) {
+  .picker-overlay {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .picker {
+    border-bottom: 1px solid var(--border);
+    border-radius: var(--r-l);
+  }
+}
+
+.picker-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px 8px;
+}
+
+.picker-title {
+  flex: 1;
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: var(--track-heading);
+  color: var(--text);
+}
+
+.picker-back {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 1.05rem;
+  padding: 6px 8px;
+  margin: -6px 0 -6px -8px;
+  cursor: pointer;
+}
+
+.picker-back:hover { color: var(--text); }
+
+.picker-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 16px 10px;
+  border-bottom: 1px solid var(--hair-soft);
+}
+
+.picker-search {
+  padding: 10px 12px;
+}
+
+.picker-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -16px;
+  padding: 0 16px;
+}
+
+.picker-chips::-webkit-scrollbar { display: none; }
+
+.picker-chips--wrap {
+  flex-wrap: wrap;
+  overflow: visible;
+  margin: 0;
+  padding: 0;
+}
+
+.picker-chip {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  background: none;
+  color: var(--fg-2);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.picker-chip:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.picker-chip--active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px 8px 12px;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.picker-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 10px;
+  background: none;
+  border: none;
+  border-radius: var(--r-m);
+  color: var(--text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.picker-item:hover,
+.picker-item:focus-visible {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  outline: none;
+}
+
+.picker-item--chosen {
+  background: var(--accent-soft);
+}
+
+.picker-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.picker-item-name {
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.picker-guide-mark {
+  margin-left: 6px;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--fg-3);
+}
+
+.picker-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.picker-own {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  border-radius: 999px;
+  padding: 0 6px;
+}
+
+.picker-check {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.picker-empty {
+  padding: 16px 10px 4px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.picker-empty-link {
+  display: block;
+  margin-top: 6px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.picker-new {
+  width: 100%;
+  margin-top: 8px;
+  padding: 14px;
+  background: none;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.88rem;
+  text-align: center;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.picker-new:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.picker-create {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 16px 16px;
+}
+
+.picker-field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.picker-field-label > span {
+  font-size: 0.72rem;
+  color: var(--fg-3);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.picker-create .inline-add-actions {
+  margin-top: 4px;
+}
+
+.picker-create-submit {
+  flex: 2;
+}
+
+.picker-create-submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Fältet i formulären som öppnar väljaren — ser ut som ett inmatningsfält */
+.picker-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.picker-trigger-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.picker-trigger--empty .picker-trigger-text {
+  color: var(--muted);
+}
+
+.picker-trigger-caret {
+  color: var(--fg-3);
+  font-size: 0.8rem;
+}
+
+[data-theme="glass"] .picker {
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+[data-theme="glass"] .picker-chip {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  border-color: var(--hair-soft);
+}
+
+[data-theme="glass"] .picker-chip--active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}

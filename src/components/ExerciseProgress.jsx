@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { resolveExerciseName, exerciseKey } from "../lib/exerciseName";
+import { logExerciseName, exerciseKey } from "../lib/exerciseName";
 import { workingSets } from "../lib/warmup";
 
 export default function ExerciseProgress({ logs, customNames, templateExercises }) {
   const [selectedExercise, setSelectedExercise] = useState(null);
 
   function keyFor(ex, log) {
-    const name = resolveExerciseName(ex.exerciseId, log.templateId, customNames, templateExercises);
+    const name = logExerciseName(log, ex, customNames, templateExercises);
     return { name, key: exerciseKey(name, ex.exerciseId) };
   }
 

@@ -11,6 +11,7 @@ import { useWakeLock } from "../hooks/useWakeLock";
 import { IconPencil } from "./icons";
 import PixelBuddy from "./PixelBuddy";
 import ExerciseGuideSheet from "./ExerciseGuideSheet";
+import ExercisePicker, { PickerTrigger } from "./ExercisePicker";
 import { findGuide } from "../data/exerciseGuides";
 import { readBuddyPref, writeBuddyPref } from "../lib/buddyPref";
 
@@ -41,6 +42,14 @@ function withPrevious(exData) {
       return prev ? { ...s, prevWeight: prev.weight, prevReps: prev.reps } : s;
     }),
   };
+}
+
+// Session data of an exercise without its "Byt övning" swap fields
+function withoutSwap(data) {
+  const rest = { ...data };
+  delete rest.swapName;
+  delete rest.swapBodyweight;
+  return rest;
 }
 
 // Own component so the ticking clock re-renders the clock, not the exercise list
@@ -172,9 +181,9 @@ function previousLine(exData, bodyweight) {
   return exData.previousDate ? `Förra (${shortDate(exData.previousDate)}): ${list}` : `Förra: ${list}`;
 }
 
-export default function WorkoutSession({ template, savedSets, previousExercises, previousMaxWeights, customNames, startedAt, timer, onRename, onSave, onAddExercise, onFinish, onCancel, onAbandon, onToggleTheme }) {
-  const [editingName, setEditingName] = useState(null);
-  const [nameInput, setNameInput] = useState("");
+export default function WorkoutSession({ template, savedSets, previousExercises, previousMaxWeights, customNames, registry, onCreateRegistryExercise, startedAt, timer, onSave, onAddExercise, onFinish, onCancel, onAbandon, onToggleTheme }) {
+  // { mode: "add" } or { mode: "swap", exId } while the exercise picker is open
+  const [picker, setPicker] = useState(null);
   const [sessionNote, setSessionNote] = useState("");
   // Vad som fälls ut under toppraden: meny, avbryt-bekräftelse, spara-bekräftelse
   // eller en övningsguide ("guide:<övnings-id>")
@@ -197,10 +206,22 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
 
   const cardRefs = useRef([]);
 
+  // Name and bodyweight flag in this session. A "Byt övning" swap lives on the
+  // exercise's session data (swapName/swapBodyweight), so it is saved with the
+  // active session and survives a resume, but never touches the template or
+  // customNames.
+  function nameOf(ex, data) {
+    return data?.swapName ?? customNames[ex.id] ?? ex.name;
+  }
+
+  function isBodyweight(ex, data) {
+    return data?.swapBodyweight ?? ex.bodyweight ?? false;
+  }
+
   // Prefill from the latest log of an exercise with the same name, in any template.
   // Only last time's working sets count, so warm-ups never become the prefill.
-  function initialSets(ex) {
-    const prevEx = previousExercises?.[exerciseKey(customNames[ex.id] ?? ex.name, ex.id)];
+  function initialSets(ex, name = customNames[ex.id] ?? ex.name) {
+    const prevEx = previousExercises?.[exerciseKey(name, ex.id)];
     const previousSets = workingSets(prevEx?.sets)
       .filter((s) => s.weight || s.reps)
       .map((s) => ({ weight: s.weight ?? "", reps: s.reps ?? "", rir: s.rir ?? null }));
@@ -218,16 +239,16 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
   }
 
   // Set indices that are live PRs; bodyweight exercises have no weight to beat
-  function prSets(ex, exSets) {
-    if (ex.bodyweight) return new Set();
-    return sessionPRs(exSets, previousMaxWeights?.[exerciseKey(customNames[ex.id] ?? ex.name, ex.id)]);
+  function prSets(ex, data) {
+    if (isBodyweight(ex, data)) return new Set();
+    return sessionPRs(data?.sets ?? [], previousMaxWeights?.[exerciseKey(nameOf(ex, data), ex.id)]);
   }
 
   // A resumed session keeps its own order; exercises and sets start out parallel
   const [initial] = useState(() =>
     savedSets
       ? restoreOrder(template.exercises, savedSets)
-      : { exercises: [...template.exercises], sets: template.exercises.map(initialSets) }
+      : { exercises: [...template.exercises], sets: template.exercises.map((ex) => initialSets(ex)) }
   );
   const [exercises, setExercises] = useState(initial.exercises);
   const [sets, setSets] = useState(initial.sets);
@@ -266,9 +287,59 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
     setRestOpen(false);
   }
 
+  // "Byt övning" for this session only: the swapped name and bodyweight flag
+  // are kept on the session data, and the "Förra" line and untouched prefills
+  // follow the new name. Sets already done or typed into are kept as they are.
+  // Picking the exercise's own name again undoes the swap.
+  function swapExercise(exId, entry) {
+    const exIdx = exercises.findIndex((e) => e.id === exId);
+    if (exIdx < 0) return;
+    const ex = exercises[exIdx];
+    if (entry.name === nameOf(ex, sets[exIdx])) return;
+    const baseName = customNames[ex.id] ?? ex.name;
+    const unswap = entry.name === baseName;
+    const fresh = initialSets(ex, entry.name);
+    setSets((prev) => prev.map((data, i) => {
+      if (i !== exIdx) return data;
+      let k = 0;
+      return {
+        ...withoutSwap(data),
+        ...(unswap ? {} : { swapName: entry.name, swapBodyweight: entry.bodyweight ?? false }),
+        previousComment: fresh.previousComment,
+        previousDate: fresh.previousDate,
+        previousSets: fresh.previousSets,
+        sets: data.sets.map((s) => {
+          if (isWarmup(s)) return s;
+          const p = fresh.previousSets[k++];
+          const untouched = !s.done
+            && String(s.weight ?? "") === String(s.prevWeight ?? "")
+            && String(s.reps ?? "") === String(s.prevReps ?? "");
+          const next = { ...s, prevWeight: p?.weight ?? "", prevReps: p?.reps ?? "" };
+          return untouched ? { ...next, weight: p?.weight ?? "", reps: p?.reps ?? "" } : next;
+        }),
+      };
+    }));
+  }
+
+  function handlePick(entry) {
+    if (picker?.mode === "swap") {
+      swapExercise(picker.exId, entry);
+    } else {
+      setForm({
+        name: entry.name,
+        sets: String(entry.sets),
+        repsRange: entry.repsRange,
+        rest: entry.rest,
+        bodyweight: entry.bodyweight ?? false,
+      });
+      setFormError("");
+    }
+    setPicker(null);
+  }
+
   function addExerciseInline(e) {
     e.preventDefault();
-    if (!form.name.trim()) { setFormError("Namn krävs"); return; }
+    if (!form.name.trim()) { setFormError("Välj en övning"); return; }
     const setsNum = parseInt(form.sets);
     if (!setsNum || setsNum < 1) { setFormError("Ange minst 1 set"); return; }
     const newEx = {
@@ -452,6 +523,13 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
 
   function finish() {
     const finishedAt = new Date().toISOString();
+    // Each entry keeps the name and bodyweight flag it had in this session, so
+    // later renames or swaps never relabel the log
+    const logged = sets.map((data, i) => {
+      const ex = exercises[i];
+      const rest = withoutSwap(data);
+      return ex ? { ...rest, name: nameOf(ex, data), bodyweight: isBodyweight(ex, data) } : rest;
+    });
     onFinish({
       id: crypto.randomUUID(),
       templateId: template.id,
@@ -459,7 +537,7 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
       date: finishedAt,
       startedAt: startedAt ?? finishedAt,
       finishedAt,
-      exercises: sets,
+      exercises: logged,
       note: sessionNote.trim() || null,
     });
   }
@@ -473,8 +551,10 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
       .reduce((s2, s) => s2 + parseFloat(s.weight) * parseInt(s.reps), 0), 0);
 
   const guideEx = sheet?.startsWith("guide:") ? exercises.find((ex) => `guide:${ex.id}` === sheet) : null;
-  const guideName = guideEx ? customNames[guideEx.id] ?? guideEx.name : null;
+  const guideName = guideEx ? nameOf(guideEx, sets[exercises.indexOf(guideEx)]) : null;
   const guide = guideName ? findGuide(guideName) : null;
+
+  const swapIdx = picker?.mode === "swap" ? exercises.findIndex((e) => e.id === picker.exId) : -1;
 
   const restVisible = timer.running || timer.done || restOpen;
   // A paused mid-rest timer still counts as resting for the buddy
@@ -661,11 +741,13 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
           const exSets = sets[exIdx]?.sets ?? [];
           const doneCount = exSets.filter((s) => s.done).length;
           const exStatus = doneCount === 0 ? "" : doneCount === exSets.length ? " ex-done" : " ex-started";
-          const prevText = previousLine(sets[exIdx], ex.bodyweight);
-          const suggestion = ex.bodyweight ? null : analyzeSuggestion(exSets, ex.repsRange);
-          const prs = prSets(ex, exSets);
+          const bodyweight = isBodyweight(ex, sets[exIdx]);
+          const exName = nameOf(ex, sets[exIdx]);
+          const prevText = previousLine(sets[exIdx], bodyweight);
+          const suggestion = bodyweight ? null : analyzeSuggestion(exSets, ex.repsRange);
+          const prs = prSets(ex, sets[exIdx]);
           const labels = setLabels(exSets);
-          const hasGuide = !!findGuide(customNames[ex.id] ?? ex.name);
+          const hasGuide = !!findGuide(exName);
 
           return (
             <div
@@ -679,34 +761,21 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
                   <button className="move-btn" disabled={exIdx === 0} onClick={() => moveExercise(exIdx, -1)} title="Flytta upp">▲</button>
                   <button className="move-btn" disabled={exIdx === exercises.length - 1} onClick={() => moveExercise(exIdx, 1)} title="Flytta ned">▼</button>
                 </div>
-                {editingName === ex.id ? (
-                  <input
-                    className="name-edit-input"
-                    value={nameInput}
-                    autoFocus
-                    onChange={(e) => setNameInput(e.target.value)}
-                    onBlur={() => { if (nameInput.trim()) onRename(ex.id, nameInput.trim()); setEditingName(null); }}
-                    onKeyDown={(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") setEditingName(null); }}
-                  />
-                ) : (
-                  <>
-                    {customNames[ex.id] ?? ex.name}
-                    {(isSupTop || isSupBottom) && <span className="superset-badge">SS</span>}
-                    {hasGuide && (
-                      <button
-                        type="button"
-                        className={`guide-btn${sheet === `guide:${ex.id}` ? " guide-btn--active" : ""}`}
-                        onClick={() => openSheet(`guide:${ex.id}`)}
-                        aria-expanded={sheet === `guide:${ex.id}`}
-                        title="Visa teknik"
-                        aria-label="Visa teknik"
-                      >
-                        ⓘ
-                      </button>
-                    )}
-                    <button className="rename-btn" onClick={() => { setNameInput(customNames[ex.id] ?? ex.name); setEditingName(ex.id); }} title="Byt namn"><IconPencil /></button>
-                  </>
+                {exName}
+                {(isSupTop || isSupBottom) && <span className="superset-badge">SS</span>}
+                {hasGuide && (
+                  <button
+                    type="button"
+                    className={`guide-btn${sheet === `guide:${ex.id}` ? " guide-btn--active" : ""}`}
+                    onClick={() => openSheet(`guide:${ex.id}`)}
+                    aria-expanded={sheet === `guide:${ex.id}`}
+                    title="Visa teknik"
+                    aria-label="Visa teknik"
+                  >
+                    ⓘ
+                  </button>
                 )}
+                <button className="rename-btn" onClick={() => setPicker({ mode: "swap", exId: ex.id })} title="Byt övning" aria-label="Byt övning"><IconPencil /></button>
               </div>
               <div className="exercise-meta">
                 <span>{ex.sets} set · {ex.repsRange} reps · Vila: {ex.rest}</span>
@@ -791,10 +860,10 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
                 </div>
               )}
 
-              <div className={`sets-grid${ex.bodyweight ? " sets-grid--bw" : ""}`}>
+              <div className={`sets-grid${bodyweight ? " sets-grid--bw" : ""}`}>
                 <div className="sets-header">
                   <span>Set</span>
-                  {!ex.bodyweight && <span>Vikt (kg)</span>}
+                  {!bodyweight && <span>Vikt (kg)</span>}
                   <span>Reps</span>
                   <span>RIR</span>
                   <span>✓</span>
@@ -805,7 +874,7 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
                   const warm = isWarmup(s);
                   const setName = warm ? "uppvärmning" : `set ${labels[setIdx]}`;
                   return (
-                    <div key={setIdx} className={`set-row${ex.bodyweight ? " set-row--bw" : ""}${warm ? " set-row--warmup" : ""} ${s.done ? "set-done" : ""}`}>
+                    <div key={setIdx} className={`set-row${bodyweight ? " set-row--bw" : ""}${warm ? " set-row--warmup" : ""} ${s.done ? "set-done" : ""}`}>
                       <div className="set-number">
                         <button type="button" className="set-number-btn" title="Växla uppvärmning"
                           aria-label={`Uppvärmning, rad ${setIdx + 1}`} aria-pressed={warm}
@@ -814,7 +883,7 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
                           <button type="button" className="copy-prev-btn" title="Kopiera föregående rad" onClick={() => copyPrev(exIdx, setIdx)}>↓</button>
                         )}
                       </div>
-                      {!ex.bodyweight && (
+                      {!bodyweight && (
                         <div className="set-stepper set-stepper--weight">
                           <button type="button" className="step-btn" aria-label={`Minska vikt, ${setName}`}
                             onClick={() => adjust(exIdx, setIdx, "weight", -1)}>−</button>
@@ -877,8 +946,7 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
           <form className="inline-add-form" onSubmit={addExerciseInline}>
             <div className="edit-form-title">Ny övning</div>
             {formError && <p className="edit-error">{formError}</p>}
-            <input className="edit-input" placeholder="Namn på övningen" autoFocus
-              value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <PickerTrigger name={form.name} onClick={() => setPicker({ mode: "add" })} />
             <div className="edit-row-inputs">
               <label><span>Set</span>
                 <input className="edit-input edit-input-small" type="number" min="1"
@@ -937,6 +1005,19 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
           rows={2}
         />
       </div>
+
+      {picker && (
+        <ExercisePicker
+          title={picker.mode === "swap" ? "Byt övning" : "Välj övning"}
+          registry={registry}
+          currentName={picker.mode === "swap"
+            ? (swapIdx < 0 ? "" : nameOf(exercises[swapIdx], sets[swapIdx]))
+            : form.name}
+          onPick={handlePick}
+          onCreate={onCreateRegistryExercise}
+          onClose={() => setPicker(null)}
+        />
+      )}
 
       {showBuddy && <PixelBuddy event={buddyEvent} resting={resting} restDone={timer.done} behind={sheet !== null} />}
     </div>
