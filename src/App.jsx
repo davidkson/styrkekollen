@@ -15,6 +15,8 @@ import { latestExerciseByKey, buildTemplateExercises } from "./lib/exerciseName"
 import { maxWeightByKey } from "./lib/pr";
 import { previousLogOf, logVolume } from "./lib/stats";
 import { exportTemplateToOpenGym } from "./lib/openGymPlan";
+import { buildBackup, backupFilename, planImport } from "./lib/backup";
+import { deliverFile } from "./lib/deliverFile";
 import { useTheme } from "./hooks/useTheme";
 import { useRestTimer } from "./hooks/useRestTimer";
 import { useSwipeBack } from "./hooks/useSwipeBack";
@@ -31,6 +33,7 @@ export default function App() {
   const [customExercises, setCustomExercises] = useState({});
   const [customTemplates, setCustomTemplates] = useState([]);
   const [registryCustom, setRegistryCustom] = useState([]);
+  const [dataLoaded, setDataLoaded] = useState(false);
   const [activeSession, setActiveSession] = useState(null);
   const [view, setView] = useState("home");
   const [activeTemplate, setActiveTemplate] = useState(null);
@@ -90,6 +93,7 @@ export default function App() {
       setActiveSession(session);
       setCustomTemplates(customTpls);
       setRegistryCustom(registryEx);
+      setDataLoaded(true);
     } finally {
       setLoading(false);
     }
@@ -246,6 +250,82 @@ export default function App() {
     await db.updateLogTimestamps(id, startedAt, finishedAt);
   }
 
+  async function exportBackup() {
+    // After a failed load the state is empty, and so would the backup be
+    if (!dataLoaded) throw new Error("Data not loaded");
+    const backup = buildBackup({ logs, customTemplates, customExercises, customNames, registryCustom });
+    return deliverFile(JSON.stringify(backup, null, 2), backupFilename(), "application/json");
+  }
+
+  // Merges a parsed backup into the data: only adds what is missing. Returns
+  // the counts of the plan and what was actually written, and the error if it
+  // stopped halfway. State is updated with what was written either way, so a
+  // second run picks up where this one stopped.
+  //
+  // Compares with what is in the database right now, not with App state: whole
+  // exercise lists are written, so stale state (another device, a failed load)
+  // would overwrite entries. Throws before anything is written if that fails.
+  async function importBackup(backup) {
+    const [logs, customTemplates, customExercises, customNames, registryCustom] = await Promise.all([
+      db.getLogs(),
+      db.getCustomTemplates(),
+      db.getCustomExercises(),
+      db.getExerciseNames(),
+      db.getRegistryExercises(),
+    ]);
+    const plan = planImport(backup, { logs, customTemplates, customExercises, customNames, registryCustom });
+    const done = { ...plan.counts, logs: 0, templates: 0, restored: 0, exercises: 0, registry: 0, names: 0 };
+    const addedLogs = [];
+    const addedTemplates = [];
+    const addedExercises = {};
+    const addedNames = {};
+    let registry = registryCustom;
+    let error = null;
+
+    try {
+      for (const t of plan.templates) {
+        await db.upsertCustomTemplate(t);
+        addedTemplates.push(t);
+        done.templates++;
+      }
+      for (const [templateId, list] of Object.entries(plan.exercises)) {
+        await db.upsertCustomExercises(templateId, list);
+        addedExercises[templateId] = list;
+        if (plan.restored.includes(templateId)) done.restored++;
+        else done.exercises += list.length - (customExercises[templateId]?.length ?? 0);
+      }
+      if (plan.registry) {
+        await db.upsertRegistryExercises(plan.registry);
+        registry = plan.registry;
+        done.registry = plan.counts.registry;
+      }
+      for (const [exerciseId, name] of Object.entries(plan.names)) {
+        await db.upsertExerciseName(exerciseId, name);
+        addedNames[exerciseId] = name;
+        done.names++;
+      }
+      // Logs in small parallel batches; record each insert that went through
+      for (let i = 0; i < plan.logs.length; i += 10) {
+        const batch = plan.logs.slice(i, i + 10);
+        const results = await Promise.allSettled(batch.map((l) => db.insertLog(l)));
+        results.forEach((r, j) => { if (r.status === "fulfilled") addedLogs.push(batch[j]); });
+        done.logs = addedLogs.length;
+        const failed = results.find((r) => r.status === "rejected");
+        if (failed) throw failed.reason;
+      }
+    } catch (err) {
+      error = err;
+    }
+
+    setCustomTemplates([...customTemplates, ...addedTemplates]);
+    setCustomExercises({ ...customExercises, ...addedExercises });
+    setRegistryCustom(registry);
+    setCustomNames({ ...customNames, ...addedNames });
+    setLogs([...logs, ...addedLogs].sort((a, b) => new Date(b.date) - new Date(a.date)));
+    setDataLoaded(true);
+    return { counts: done, error };
+  }
+
   // Last logged entry per exercise name, from any template, for prefilling a session
   function previousExercises() {
     return latestExerciseByKey(logs, customNames, templateExercises);
@@ -366,6 +446,8 @@ export default function App() {
         <Tools
           theme={theme}
           onSelectTheme={selectTheme}
+          onExportBackup={exportBackup}
+          onImportBackup={importBackup}
           onLogout={() => { localStorage.removeItem("auth"); setAuthenticated(false); }}
         />
       )}
