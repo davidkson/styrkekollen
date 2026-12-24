@@ -20,6 +20,11 @@ import { useRestTimer } from "./hooks/useRestTimer";
 import { useSwipeBack } from "./hooks/useSwipeBack";
 import "./App.css";
 
+const isDemoTemplate = (id) => workoutTemplates.some((t) => t.demo && t.id === id);
+
+const withoutDemo = (exercises) =>
+  Object.fromEntries(Object.entries(exercises).filter(([id]) => !isDemoTemplate(id)));
+
 export default function App() {
   const { theme, toggle: toggleTheme, select: selectTheme } = useTheme();
   const timer = useRestTimer();
@@ -85,7 +90,8 @@ export default function App() {
       if (needsSync) localStorage.setItem("builtin-tpl-version", String(BUILTIN_VERSION));
 
       setLogs(logsData);
-      setCustomExercises(customEx);
+      // Demo exercises are never stored; skip rows left by versions that did
+      setCustomExercises(withoutDemo(customEx));
       setCustomNames(names);
       setActiveSession(session);
       setCustomTemplates(customTpls);
@@ -105,30 +111,36 @@ export default function App() {
   // A new entry of the user's own in the exercise registry, returned for picking
   async function createRegistryExercise({ name, group, equipment, bodyweight }) {
     const entry = { id: `custom-${crypto.randomUUID()}`, name, group, equipment, bodyweight };
+    // Usable in the demo session, but kept out of registryCustom: the whole list
+    // is written the next time an entry is created outside the demo
+    if (activeSession?.demo) return ownEntry(entry);
     const updated = [...registryCustom, entry];
     await db.upsertRegistryExercises(updated);
     setRegistryCustom(updated);
     return ownEntry(entry);
   }
 
+  // The demo template's exercises only live in state, never in the database
+  async function saveCustomExercises(templateId, exercises) {
+    setCustomExercises((prev) => ({ ...prev, [templateId]: exercises }));
+    if (!isDemoTemplate(templateId)) await db.upsertCustomExercises(templateId, exercises);
+  }
+
   async function addExercise(templateId, exercise) {
     const updated = [...(customExercises[templateId] ?? []), exercise];
-    setCustomExercises((prev) => ({ ...prev, [templateId]: updated }));
-    await db.upsertCustomExercises(templateId, updated);
+    await saveCustomExercises(templateId, updated);
   }
 
   async function removeExercise(templateId, exerciseId) {
     const updated = (customExercises[templateId] ?? []).filter((e) => e.id !== exerciseId);
-    setCustomExercises((prev) => ({ ...prev, [templateId]: updated }));
-    await db.upsertCustomExercises(templateId, updated);
+    await saveCustomExercises(templateId, updated);
   }
 
   async function updateExercise(templateId, exerciseId, changes) {
     const updated = (customExercises[templateId] ?? []).map((e) =>
       e.id === exerciseId ? { ...e, ...changes } : e
     );
-    setCustomExercises((prev) => ({ ...prev, [templateId]: updated }));
-    await db.upsertCustomExercises(templateId, updated);
+    await saveCustomExercises(templateId, updated);
   }
 
   async function startWorkout(template) {
@@ -193,7 +205,9 @@ export default function App() {
     setActiveSession(null);
     setView("home");
     setActiveTemplate(null);
-    if (!isDemo) {
+    if (isDemo) {
+      setCustomExercises(withoutDemo);
+    } else {
       setLogs((prev) => [log, ...prev]);
       await Promise.all([db.insertLog(log), db.clearActiveSession()]);
     }
@@ -211,7 +225,8 @@ export default function App() {
     setActiveSession(null);
     setView("home");
     setActiveTemplate(null);
-    if (!activeSession?.demo) await db.clearActiveSession();
+    if (activeSession?.demo) setCustomExercises(withoutDemo);
+    else await db.clearActiveSession();
   }
 
   // Leaving an ongoing session through the tab bar keeps it active, same as "Pausa"
@@ -320,7 +335,7 @@ export default function App() {
           onCreateRegistryExercise={createRegistryExercise}
           onAdd={(ex) => addExercise(activeTemplate.id, ex)}
           onRemove={(id) => removeExercise(activeTemplate.id, id)}
-          onReorder={(ordered) => { setCustomExercises((prev) => ({ ...prev, [activeTemplate.id]: ordered })); db.upsertCustomExercises(activeTemplate.id, ordered); }}
+          onReorder={(ordered) => saveCustomExercises(activeTemplate.id, ordered)}
           onUpdate={(id, changes) => updateExercise(activeTemplate.id, id, changes)}
           onBack={() => { setView("home"); setActiveTemplate(null); }}
         />
