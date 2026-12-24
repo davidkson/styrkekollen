@@ -1,3 +1,5 @@
+// When changing a built-in template, add its old exercises to builtinHistory.js,
+// otherwise existing users keep the old ones.
 export const workoutTemplates = [
   {
     id: "pass1",

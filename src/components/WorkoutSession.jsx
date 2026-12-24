@@ -183,7 +183,7 @@ function previousLine(exData, bodyweight) {
   return exData.previousDate ? `Förra (${shortDate(exData.previousDate)}): ${list}` : `Förra: ${list}`;
 }
 
-export default function WorkoutSession({ template, savedSets, previousExercises, previousMaxWeights, previousVolume, customNames, registry, onCreateRegistryExercise, startedAt, timer, onSave, onAddExercise, onFinish, onCancel, onAbandon, onToggleTheme }) {
+export default function WorkoutSession({ template, savedSets, previousExercises, previousMaxWeights, previousVolume, customNames, registry, onCreateRegistryExercise, startedAt, finishing, timer, onSave, onAddExercise, onFinish, onCancel, onAbandon, onToggleTheme }) {
   // { mode: "add" } or { mode: "swap", exId } while the exercise picker is open
   const [picker, setPicker] = useState(null);
   const [sessionNote, setSessionNote] = useState("");
@@ -719,7 +719,7 @@ export default function WorkoutSession({ template, savedSets, previousExercises,
               </div>
               <div className="finish-panel-btns">
                 <button className="finish-panel-back" onClick={() => setSheet(null)}>Fortsätt träna</button>
-                <button className="finish-panel-save" onClick={finish}>Spara pass ✓</button>
+                <button className="finish-panel-save" onClick={finish}>{finishing ? "Sparar…" : "Spara pass ✓"}</button>
               </div>
             </div>
           </div>

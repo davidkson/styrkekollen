@@ -1,5 +1,9 @@
 import { supabase } from "./supabase";
 
+// App.jsx queues saves of the same kind, so one that never settles must not
+// hold up the next
+const SAVE_TIMEOUT_MS = 15000;
+
 // --- Workout logs ---
 
 export async function getLogs() {
@@ -20,8 +24,8 @@ export async function getLogs() {
   }));
 }
 
-export async function insertLog(log) {
-  const { error } = await supabase.from("workout_logs").insert({
+function logRow(log) {
+  return {
     id: log.id,
     template_id: log.templateId,
     template_name: log.templateName,
@@ -30,7 +34,20 @@ export async function insertLog(log) {
     finished_at: log.finishedAt ?? null,
     exercises: log.exercises,
     note: log.note ?? null,
-  });
+  };
+}
+
+export async function insertLog(log) {
+  const { error } = await supabase.from("workout_logs").insert(logRow(log));
+  if (error) throw error;
+}
+
+// Safe to repeat with the same id, e.g. when the first answer got lost
+export async function saveLog(log) {
+  const { error } = await supabase
+    .from("workout_logs")
+    .upsert(logRow(log))
+    .abortSignal(AbortSignal.timeout(SAVE_TIMEOUT_MS));
   if (error) throw error;
 }
 
@@ -69,7 +86,8 @@ export async function getCustomExercises() {
 export async function upsertCustomExercises(templateId, exercises) {
   const { error } = await supabase
     .from("custom_exercises")
-    .upsert({ template_id: templateId, exercises });
+    .upsert({ template_id: templateId, exercises })
+    .abortSignal(AbortSignal.timeout(SAVE_TIMEOUT_MS));
   if (error) throw error;
 }
 
@@ -154,11 +172,16 @@ export async function getActiveSession() {
 export async function saveActiveSession(sessionData) {
   const { error } = await supabase
     .from("active_session")
-    .upsert({ id: 1, data: sessionData });
+    .upsert({ id: 1, data: sessionData })
+    .abortSignal(AbortSignal.timeout(SAVE_TIMEOUT_MS));
   if (error) throw error;
 }
 
 export async function clearActiveSession() {
-  const { error } = await supabase.from("active_session").delete().eq("id", 1);
+  const { error } = await supabase
+    .from("active_session")
+    .delete()
+    .eq("id", 1)
+    .abortSignal(AbortSignal.timeout(SAVE_TIMEOUT_MS));
   if (error) throw error;
 }
