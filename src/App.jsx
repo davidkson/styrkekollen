@@ -33,6 +33,7 @@ export default function App() {
   const [customExercises, setCustomExercises] = useState({});
   const [customTemplates, setCustomTemplates] = useState([]);
   const [registryCustom, setRegistryCustom] = useState([]);
+  const [dataLoaded, setDataLoaded] = useState(false);
   const [activeSession, setActiveSession] = useState(null);
   const [view, setView] = useState("home");
   const [activeTemplate, setActiveTemplate] = useState(null);
@@ -92,6 +93,7 @@ export default function App() {
       setActiveSession(session);
       setCustomTemplates(customTpls);
       setRegistryCustom(registryEx);
+      setDataLoaded(true);
     } finally {
       setLoading(false);
     }
@@ -248,8 +250,10 @@ export default function App() {
     await db.updateLogTimestamps(id, startedAt, finishedAt);
   }
 
-  function exportBackup() {
-    const backup = buildBackup({ logs, customTemplates, customExercises, customNames });
+  async function exportBackup() {
+    // After a failed load the state is empty, and so would the backup be
+    if (!dataLoaded) throw new Error("Data not loaded");
+    const backup = buildBackup({ logs, customTemplates, customExercises, customNames, registryCustom });
     return deliverFile(JSON.stringify(backup, null, 2), backupFilename(), "application/json");
   }
 
@@ -257,13 +261,25 @@ export default function App() {
   // the counts of the plan and what was actually written, and the error if it
   // stopped halfway. State is updated with what was written either way, so a
   // second run picks up where this one stopped.
+  //
+  // Compares with what is in the database right now, not with App state: whole
+  // exercise lists are written, so stale state (another device, a failed load)
+  // would overwrite entries. Throws before anything is written if that fails.
   async function importBackup(backup) {
-    const plan = planImport(backup, { logs, customTemplates, customExercises, customNames });
-    const done = { ...plan.counts, logs: 0, templates: 0, exercises: 0, names: 0 };
+    const [logs, customTemplates, customExercises, customNames, registryCustom] = await Promise.all([
+      db.getLogs(),
+      db.getCustomTemplates(),
+      db.getCustomExercises(),
+      db.getExerciseNames(),
+      db.getRegistryExercises(),
+    ]);
+    const plan = planImport(backup, { logs, customTemplates, customExercises, customNames, registryCustom });
+    const done = { ...plan.counts, logs: 0, templates: 0, restored: 0, exercises: 0, registry: 0, names: 0 };
     const addedLogs = [];
     const addedTemplates = [];
     const addedExercises = {};
     const addedNames = {};
+    let registry = registryCustom;
     let error = null;
 
     try {
@@ -275,7 +291,13 @@ export default function App() {
       for (const [templateId, list] of Object.entries(plan.exercises)) {
         await db.upsertCustomExercises(templateId, list);
         addedExercises[templateId] = list;
-        done.exercises += list.length - (customExercises[templateId]?.length ?? 0);
+        if (plan.restored.includes(templateId)) done.restored++;
+        else done.exercises += list.length - (customExercises[templateId]?.length ?? 0);
+      }
+      if (plan.registry) {
+        await db.upsertRegistryExercises(plan.registry);
+        registry = plan.registry;
+        done.registry = plan.counts.registry;
       }
       for (const [exerciseId, name] of Object.entries(plan.names)) {
         await db.upsertExerciseName(exerciseId, name);
@@ -295,12 +317,12 @@ export default function App() {
       error = err;
     }
 
-    if (addedTemplates.length) setCustomTemplates((prev) => [...prev, ...addedTemplates]);
-    if (Object.keys(addedExercises).length) setCustomExercises((prev) => ({ ...prev, ...addedExercises }));
-    if (Object.keys(addedNames).length) setCustomNames((prev) => ({ ...prev, ...addedNames }));
-    if (addedLogs.length) {
-      setLogs((prev) => [...prev, ...addedLogs].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)));
-    }
+    setCustomTemplates([...customTemplates, ...addedTemplates]);
+    setCustomExercises({ ...customExercises, ...addedExercises });
+    setRegistryCustom(registry);
+    setCustomNames({ ...customNames, ...addedNames });
+    setLogs([...logs, ...addedLogs].sort((a, b) => new Date(b.date) - new Date(a.date)));
+    setDataLoaded(true);
     return { counts: done, error };
   }
 

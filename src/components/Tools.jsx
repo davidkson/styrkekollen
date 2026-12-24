@@ -45,6 +45,8 @@ export default function Tools({ theme, onSelectTheme, onExportBackup, onImportBa
       setStatus(error
         ? { text: `Importen avbröts av ett fel. ${importSummary(counts)} Försök igen för att importera resten.`, error: true }
         : { text: importSummary(counts), error: false });
+    } catch {
+      setStatus({ text: "Kunde inte läsa din nuvarande data. Inget importerades.", error: true });
     } finally {
       setImporting(false);
     }
