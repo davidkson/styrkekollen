@@ -11,6 +11,7 @@ import TabBar from "./components/TabBar";
 import { workoutTemplates } from "./data/workouts";
 import { mergeRegistry, ownEntry } from "./data/exerciseRegistry";
 import * as db from "./lib/db";
+import { signOut, onAuthChange } from "./lib/auth";
 import { latestExerciseByKey, buildTemplateExercises } from "./lib/exerciseName";
 import { maxWeightByKey } from "./lib/pr";
 import { previousLogOf, logVolume } from "./lib/stats";
@@ -23,7 +24,8 @@ import "./App.css";
 export default function App() {
   const { theme, toggle: toggleTheme, select: selectTheme } = useTheme();
   const timer = useRestTimer();
-  const [authenticated, setAuthenticated] = useState(() => localStorage.getItem("auth") === "1");
+  // undefined = session not checked yet, null = signed out
+  const [userId, setUserId] = useState(undefined);
   const [showMigrate, setShowMigrate] = useState(false);
   const [loading, setLoading] = useState(true);
   const [logs, setLogs] = useState([]);
@@ -50,9 +52,24 @@ export default function App() {
   }, view === "edit");
 
   useEffect(() => {
-    if (!authenticated) { setLoading(false); return; }
-    loadAll();
-  }, [authenticated]);
+    localStorage.removeItem("auth"); // flag from the old password check
+    return onAuthChange((session) => {
+      const id = session?.user?.id ?? null;
+      setUserId(id);
+      if (id) return;
+      // Signed out: drop any pending save and start the next login from home
+      clearTimeout(debounceRef.current);
+      setLoading(true);
+      setView("home");
+      setActiveTemplate(null);
+    });
+  }, []);
+
+  // Keyed on the id, not the session: auth events also fire on token refresh and
+  // tab focus, which must not reload data under an ongoing workout
+  useEffect(() => {
+    if (userId) loadAll();
+  }, [userId]);
 
   async function loadAll() {
     setLoading(true);
@@ -263,6 +280,14 @@ export default function App() {
     return prev ? logVolume(prev) : null;
   }
 
+  async function logout() {
+    try {
+      await signOut();
+    } catch {
+      window.alert("Kunde inte logga ut. Kontrollera anslutningen och försök igen.");
+    }
+  }
+
   function hasLocalData() {
     return (
       localStorage.getItem("workout-logs") ||
@@ -272,13 +297,8 @@ export default function App() {
     );
   }
 
-  if (!authenticated) {
-    return (
-      <Login onLogin={() => {
-        setAuthenticated(true);
-        if (hasLocalData()) setShowMigrate(true);
-      }} />
-    );
+  if (userId === null) {
+    return <Login onLogin={() => { if (hasLocalData()) setShowMigrate(true); }} />;
   }
 
   if (showMigrate) {
@@ -366,7 +386,7 @@ export default function App() {
         <Tools
           theme={theme}
           onSelectTheme={selectTheme}
-          onLogout={() => { localStorage.removeItem("auth"); setAuthenticated(false); }}
+          onLogout={logout}
         />
       )}
       <TabBar

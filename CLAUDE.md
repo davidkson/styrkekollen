@@ -16,7 +16,7 @@ Svensk PWA för styrketräningsloggning.
 
 | Vy | Komponent | Beskrivning |
 |---|---|---|
-| login | Login.jsx | Lösenordsskydd (VITE_APP_PASSWORD) |
+| login | Login.jsx | Inloggning med e-post och lösenord (Supabase Auth, `lib/auth.js`) |
 | home | Home.jsx | Mallval, starta/återuppta pass |
 | session | WorkoutSession.jsx | Aktiv träningsloggning |
 | edit | EditPass.jsx | Redigera mallar/övningar |
