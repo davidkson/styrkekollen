@@ -287,6 +287,41 @@ button {
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
 }
 
+/* Notis om misslyckad sparning, strax ovanför flikraden. --surface läggs över
+   ogenomskinlig --bg så att även glastemat blir läsbart. */
+.save-notice {
+  position: fixed;
+  bottom: calc(var(--tabbar-clear) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  max-width: 456px;
+  z-index: 160;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  background: linear-gradient(var(--surface), var(--surface)), var(--bg);
+  border: 1px solid var(--danger);
+  border-radius: var(--r-m);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.save-notice p { flex: 1; }
+
+.save-notice-close {
+  background: none;
+  border: none;
+  color: var(--text);
+  font-size: 1rem;
+  padding: 10px 12px;
+  margin: -8px -10px -8px 0;
+  cursor: pointer;
+}
+
 .tab {
   position: relative;
   display: flex;
